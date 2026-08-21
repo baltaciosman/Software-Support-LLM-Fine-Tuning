@@ -1,0 +1,11 @@
+bot_env/
+__pycache__/
+*.pyc
+yazilim_botu_modeli/
+yazilim_botu_son/
+checkpoint-*/
+.env
+*.jsonl
+*.csv
+*.json
+!ornek_veri_seti.jsonl

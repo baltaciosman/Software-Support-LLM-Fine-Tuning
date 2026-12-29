@@ -1,45 +1,71 @@
-# Software Department Support Bot (LLM Fine-Tuning POC) 🚀
+[🇹🇷 Türkçe versiyon](README.tr.md)
 
-This project is a Proof of Concept (POC) designed to automate corporate software support processes by fine-tuning the **Qwen-2.5-1.5B-Instruct** Large Language Model (LLM). Utilizing **LoRA** (Low-Rank Adaptation), the model is aligned to adopt a specific persona: a Senior Software Support Specialist capable of providing structured, step-by-step technical solutions to software-related tickets.
+# Software Support LLM Fine-Tuning
 
-## 🛠 Architecture & Technologies
-* **Base Model:** Qwen/Qwen2.5-1.5B-Instruct
-* **Training Method:** PEFT / LoRA (4-bit Quantization via BitsAndBytes)
-* **Dataset:** 800-entry synthetic ChatML dataset aligned with LIMA (Less Is More for Alignment) principles.
-* **Environment:** WSL 2 (Ubuntu), Python, PyTorch, Hugging Face Transformers, TRL (SFTTrainer)
+Corporate IT and software support teams repeatedly answer routine technical tickets that require consistent, step-by-step guidance. This project provides a 4-bit QLoRA fine-tuning, dataset validation, and inference pipeline that adapts `Qwen/Qwen2.5-1.5B-Instruct` to act as a Turkish corporate software support specialist on consumer GPU hardware.
 
-## 📌 Challenges & Optimizations
-1. **VRAM Optimization:** Mitigated OOM (Out of Memory) errors by implementing Gradient Accumulation (`gradient_accumulation_steps=4`) with `batch_size=1`.
-2. **Catastrophic Forgetting & Token Leakage:** Addressed Chinese token leakage caused by intense fine-tuning on a small-parameter model. Resolved in the generation phase using strict hyperparameter tuning (`top_k=40`, `top_p=0.90`, and `repetition_penalty=1.0`).
-3. **Float16/BFloat16 Conflict:** Identified hardware bottlenecks where the local GPU did not support BFloat16 tensors; resolved by manually casting to Float16.
+## Key Features
 
-## 📁 Project Structure
-* `train.py`: Main script for loading the dataset, configuring 4-bit quantization, and training the model via SFTTrainer.
-* `test.py`: Inference script integrating the trained LoRA weights with the base model, utilizing optimized hyperparameters for response generation.
-* `kontrol.py`: Validation tool verifying the JSONL dataset's compatibility with the ChatML format prior to training.
+- **4-Bit QLoRA Fine-Tuning (`train.py`)**: Quantizes `Qwen/Qwen2.5-1.5B-Instruct` using BitsAndBytes NF4 double quantization and trains LoRA adapters (`r=8`, `lora_alpha=16`) on attention projection layers (`q_proj`, `k_proj`, `v_proj`, `o_proj`) via `trl.SFTTrainer`.
+- **Low-VRAM & Float16 Hardware Compatibility**: Uses `batch_size=1` with `gradient_accumulation_steps=4`, `paged_adamw_32bit`, and an explicit pre-training pass casting any `bfloat16` parameters and buffers to `float16` for GPUs without native BF16 support.
+- **ChatML Dataset Validation (`kontrol.py`)**: Verifies JSONL syntax and Qwen ChatML `messages` schema before training to catch malformed entries early.
+- **Tuned Inference Script (`test.py`)**: Loads the saved LoRA adapter (`yazilim_botu_son`) onto the base model and generates bounded responses using `temperature=0.6`, `top_p=0.90`, `top_k=40`, and `repetition_penalty=1.0`.
+- **Privacy-Safe Sample Data (`ornek_veri_seti.jsonl`)**: The original 800-entry corporate ticket dataset is excluded under NDA; a synthetic ChatML sample file is included to document the expected schema.
 
-> 🔒 **Data Privacy Note:** Due to Corporate Non-Disclosure Agreements (NDA), the original 800-entry dataset containing actual software department support tickets, email addresses, and sensitive logs has been excluded from this repository. A synthetic sample file, `ornek_veri_seti.jsonl`, is provided to demonstrate the expected data structure.
+## Tech Stack
 
----
+- Python
+- PyTorch
+- Hugging Face Transformers
+- PEFT (LoRA)
+- TRL (`SFTTrainer`)
+- BitsAndBytes (4-bit NF4 quantization)
+- Hugging Face Datasets
 
-# [TÜRKÇE] Yazılım Departmanı Destek Botu (LLM Fine-Tuning POC) 🚀
+## Architecture / Preview
 
-Bu proje, kurumsal yazılım destek süreçlerini otomatize etmek amacıyla **Qwen-2.5-1.5B-Instruct** büyük dil modelinin (LLM) spesifik bir persona'ya (Kıdemli Yazılım Destek Uzmanı) bürünmesi için **LoRA** (Low-Rank Adaptation) yöntemiyle ince ayardan (Fine-Tuning) geçirilmiş kavram kanıtı (POC) çalışmasıdır.
+```text
+ChatML JSONL Dataset ──► kontrol.py (Schema Validation)
+                                │
+                                ▼
+Qwen2.5-1.5B-Instruct + 4-bit NF4 + LoRA ──► train.py (SFTTrainer) ──► yazilim_botu_son/
+                                                                              │
+                                                                              ▼
+                                                            test.py (PEFT Inference on CUDA)
+```
 
-## 🛠 Mimari ve Teknolojiler
-* **Model:** Qwen-2.5-1.5B-Instruct
-* **Eğitim Yöntemi:** PEFT / LoRA (4-bit Quantization - BitsAndBytes)
-* **Veri Seti:** 800 satırlık sentetik LIMA (Less Is More for Alignment) ChatML formatı
-* **Geliştirme Ortamı:** WSL 2 (Ubuntu), Python, PyTorch, Hugging Face Transformers, TRL (SFTTrainer)
+<!-- TODO: Add screenshot here -->
 
-## 📌 Karşılaşılan Sorunlar ve Çözümler
-1. **VRAM Optimizasyonu:** Gradient Accumulation (`gradient_accumulation_steps=4`) ve `batch_size=1` kullanılarak OOM (Out of Memory) hataları önlenmiştir.
-2. **Catastrophic Forgetting (Yıkıcı Unutma):** Küçük parametreli modelde yoğun eğitim sonucu Türkçe token sızıntıları (Chinese Token Leakage) yaşanmış; bu sorun `top_k=40`, `top_p=0.90` ve `repetition_penalty=1.0` hiperparametre optimizasyonlarıyla üretim aşamasında çözülmüştür.
-3. **Float16/BFloat16 Çakışması:** Yerel GPU'nun desteklemediği BFloat16 tensörleri tespit edilip manuel olarak Float16'ya cast edilerek donanım darboğazı aşılmıştır.
+## Quick Start
 
-## 📁 Proje Dosyaları
-* `train.py`: Veri setini yükleyen, 4-bit kuantizasyon ayarlarını yapan ve SFTTrainer ile modeli eğiten ana betik.
-* `test.py`: Eğitilen LoRA ağırlıklarını ana modele bağlayıp çıkarım (inference) testleri yapan hiperparametre optimizasyonlu betik.
-* `kontrol.py`: Eğitim öncesi JSONL veri setinin ChatML formatına uygunluğunu ve hatalı satırları denetleyen doğrulama aracı.
+1. **Clone the repository and install dependencies** (CUDA-enabled PyTorch environment required):
 
-> 🔒 **Veri Gizliliği Notu (Data Privacy):** Bu modelin eğitiminde kullanılan 800 satırlık orijinal veri seti, yazılım departmanı destek biletleri, e-posta adresleri ve hassas log kayıtları içerdiğinden Kurumsal Veri Gizliliği (NDA) kuralları gereği paylaşılmamıştır. Veri yapısını inceleyebilmeniz için projeye `ornek_veri_seti.jsonl` adında sentetik bir dosya eklenmiştir.
+```bash
+git clone https://github.com/baltaciosman/Software-Support-LLM-Fine-Tuning.git
+cd Software-Support-LLM-Fine-Tuning
+pip install torch transformers datasets peft trl bitsandbytes accelerate
+```
+
+2. **Prepare the dataset** (`train.py` and `kontrol.py` read `final_qwen_egitim_verisi.jsonl`; to test the pipeline with the included synthetic sample):
+
+```bash
+cp ornek_veri_seti.jsonl final_qwen_egitim_verisi.jsonl
+```
+
+3. **Validate the JSONL dataset format**:
+
+```bash
+python kontrol.py
+```
+
+4. **Run LoRA fine-tuning** (saves the adapter and tokenizer to `yazilim_botu_son/`):
+
+```bash
+python train.py
+```
+
+5. **Run inference with the fine-tuned adapter**:
+
+```bash
+python test.py
+```
